@@ -3,12 +3,14 @@ window.formatFeedText = function (value) {
   const text = String(value ?? '');
   const escape = fragment => fragment.replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
   const markers = /(^|[\s([{"'“‘])(\/{1,2})([^\/\r\n]+?)\2(?=$|[\s.,!?;:)\]}"'”’])/g;
-  let html = '', offset = 0;
+  // Match checkout keyword colors and repeat the palette after six highlights.
+  const colors = ['rgba(71,229,165,.20)', 'rgba(90,160,255,.22)', 'rgba(191,112,255,.22)', 'rgba(255,170,74,.22)', 'rgba(255,105,135,.22)', 'rgba(43,195,198,.22)'];
+  let html = '', offset = 0, colorIndex = 0;
   for (const match of text.matchAll(markers)) {
     const [full, prefix, delimiter, content] = match;
     if (!content.trim()) continue;
     html += escape(text.slice(offset, match.index) + prefix);
-    html += `<mark class="feed-highlight">${escape(content)}</mark>`;
+    html += `<mark class="feed-highlight" style="background:${colors[colorIndex++ % colors.length]}">${escape(content)}</mark>`;
     offset = match.index + full.length;
   }
   return html + escape(text.slice(offset));
