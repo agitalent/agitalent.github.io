@@ -454,9 +454,9 @@
       const supabase=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY),PAGE_SIZE=20;
       let currentPage=1,total=0,searchTerm='',selectedCategory=0;
       const categories = [
-        {title:'Direct new hire', words:['hire','hiring']},
-        {title:'Funding updates', words:['raised','raise','raising']},
-        {title:'Career updates', words:['join','joined','joining','left','leave']},
+        {title:'Direct new hire', words:['hire','hiring','looking','come','role','roles','work with','recruit','looking for','recruiting','recruiter','opportunity','opportunities']},
+        {title:'Funding updates', words:['raised','raise','raising','see','round','valuation','series','million','billion','fund','funding','funded']},
+        {title:'Career updates', words:['join','joined','joining','left','leave','promote','promoted','promoting','starting','started']},
         {title:'Others', words:[]}
       ];
       function categoryFilter(index) {
