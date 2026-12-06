@@ -1,3 +1,19 @@
+// Interpret markers in plain text, then escape every user-provided fragment.
+window.formatFeedText = function (value) {
+  const text = String(value ?? '');
+  const escape = fragment => fragment.replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
+  const markers = /(^|[\s([{"'“‘])(\/{1,2})([^\/\r\n]+?)\2(?=$|[\s.,!?;:)\]}"'”’])/g;
+  let html = '', offset = 0;
+  for (const match of text.matchAll(markers)) {
+    const [full, prefix, delimiter, content] = match;
+    if (!content.trim()) continue;
+    html += escape(text.slice(offset, match.index) + prefix);
+    html += `<mark class="feed-highlight">${escape(content)}</mark>`;
+    offset = match.index + full.length;
+  }
+  return html + escape(text.slice(offset));
+};
+
 window.createFeedsAdmin = function (auth, reload, bulkUpdate) {
   const entries = new Set();
   const rows = new Map();
@@ -55,6 +71,15 @@ window.createFeedsAdmin = function (auth, reload, bulkUpdate) {
         const input = document.createElement(key === 'update' ? 'textarea' : 'input');
         if (key === 'date') { input.type = 'date'; input.required = true; }
         input.value = row[key] ?? ''; fields[key] = input; label.append(input); editor.append(label);
+        if (key === 'title' || key === 'update') {
+          const hint = document.createElement('small');
+          hint.textContent = 'Wrap text in / or // to highlight it, e.g. /$290 million/ or //$290 million//.';
+          const preview = document.createElement('div'); preview.className = 'feed-highlight-preview';
+          preview.setAttribute('aria-label', `${title} preview`);
+          const updatePreview = () => { preview.innerHTML = window.formatFeedText(input.value); };
+          input.addEventListener('input', updatePreview); updatePreview();
+          label.append(hint); editor.append(preview);
+        }
       }
       const cardLabel = document.createElement('label'); cardLabel.className = 'feed-card-toggle';
       const cardInput = document.createElement('input'); cardInput.type = 'checkbox'; cardInput.checked = row.show_name_card !== false; fields.show_name_card = cardInput;
