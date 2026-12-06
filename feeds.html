@@ -463,9 +463,15 @@
         const clauses = [];
         const words = categories[index].words;
         if (words.length) clauses.push(`or(${words.flatMap(word => ['title','update'].map(field => `${field}.ilike.%${word}%`)).join(',')})`);
-        for (const category of categories.slice(0,index)) for (const word of category.words) for (const field of ['title','update']) {
-          clauses.push(`or(${field}.is.null,${field}.not.ilike.%${word}%)`);
-        }
+        // A missing legacy setting keeps the existing default: name cards are shown.
+        if (index === 0) clauses.push('or(show_name_card.is.null,show_name_card.eq.true)');
+        categories.slice(0,index).forEach((category, previousIndex) => {
+          const nonMatches = category.words.flatMap(word => ['title','update'].map(field => `or(${field}.is.null,${field}.not.ilike.%${word}%)`));
+          // Hidden name cards do not claim hiring priority over other categories.
+          clauses.push(previousIndex === 0
+            ? `or(show_name_card.eq.false,and(${nonMatches.join(',')}))`
+            : `and(${nonMatches.join(',')})`);
+        });
         return `and(${clauses.join(',')})`;
       }
       const byId=id=>document.getElementById(id);
