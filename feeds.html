@@ -313,7 +313,8 @@
         }
     .feed-record-actions{display:flex;gap:10px;margin-top:12px}.feed-record-actions button{padding:8px 14px;border:1px solid #47e5a580;border-radius:9px;background:#47e5a512;color:var(--accent);font:inherit;cursor:pointer}.feed-record-actions button:disabled{opacity:.4;cursor:default}.feed-record-actions .feed-delete{color:#ff8b8b;border-color:#ff8b8b60}.feed-editor{display:grid;gap:12px;margin-top:12px}.feed-editor label{display:grid;gap:5px;color:var(--muted)}.feed-editor input,.feed-editor textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff1;color:var(--text);font:inherit}.feed-editor textarea{min-height:160px;resize:vertical}.feed-edit-status{color:#ff8b8b;margin:8px 0 0}
     .candidate-name-button{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.candidate-name-button:disabled{cursor:default;text-decoration:none}.candidate-setting{color:var(--muted);margin:0 0 16px}.candidate-setting input{accent-color:var(--accent)}.candidate-dialog{width:min(700px,calc(100% - 32px));max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:24px;background:#0c1c17;color:var(--text);padding:24px}.candidate-dialog::backdrop{background:rgba(4,10,8,.72)}.candidate-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.candidate-dialog-head h2{margin:0 0 16px}.candidate-dialog-head button{border:1px solid var(--line);border-radius:9px;background:#47e5a512;color:var(--accent);font:inherit;cursor:pointer;padding:6px 12px}.candidate-card{border:1px solid rgba(255,255,255,.08);border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02)),rgba(255,255,255,.02);padding:20px;margin-bottom:12px}.candidate-card h3{margin:0 0 16px;font-size:1.1rem}.candidate-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.candidate-meta{padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03);min-width:0}.candidate-meta-key{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.58);margin-bottom:8px}.candidate-meta-value{line-height:1.65;white-space:pre-wrap;word-break:break-word}.candidate-meta-value a{color:#7fffd4}@media(max-width:480px){.candidate-field-grid{grid-template-columns:1fr}}
-    #results{display:grid;gap:18px}.feed-category{min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.02)}.feed-category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:1.05rem;font-weight:600;color:var(--text)}.feed-category-count{font-size:.85rem;font-weight:400;color:var(--muted)}.feed-category-empty{margin:0;color:var(--muted);font-size:.9rem}.feed-category .record:last-child{padding-bottom:0}
+    #results{display:grid;gap:18px}.feed-category-tabs{display:grid;grid-template-columns:repeat(4,minmax(145px,1fr));gap:10px;overflow-x:auto;padding-bottom:4px}.feed-category-tab{display:flex;flex-direction:column;gap:6px;min-width:0;padding:16px 12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);color:var(--text);font:inherit;text-align:left;cursor:pointer}.feed-category-tab[aria-selected="true"]{border-color:var(--accent);background:rgba(71,229,165,.12)}.feed-category-tab:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.feed-category-heading{font-weight:600}.feed-category-count{font-size:.8rem;color:var(--muted)}.feed-category-empty{margin:0;color:var(--muted);font-size:.9rem}.feed-category-panel[hidden]{display:none}
+
     .feed-highlight{background:rgba(71,229,165,.20);color:inherit;border-bottom:1px dotted currentColor;border-radius:3px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.feed-highlight-preview{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
     .feed-editor .feed-card-toggle{display:flex;align-items:center;gap:8px}.feed-editor .feed-card-toggle input{width:auto;accent-color:var(--accent)}
     .feed-select-row{display:none;align-items:center;gap:8px;margin-bottom:6px;color:var(--muted);font-size:.85rem}.feed-select-row.visible{display:flex}.feed-select-row input{accent-color:var(--accent)}.feed-bulk-note{color:var(--muted);font-size:.9rem;margin:0}
@@ -450,7 +451,7 @@
       const SUPABASE_URL='https://zocovvewzpqxspysanyy.supabase.co';
       const SUPABASE_KEY='sb_publishable_oa_OMpSd3ySK3WQPeKDLHA_aNZXcSIv';
       const supabase=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY),PAGE_SIZE=20;
-      let currentPage=1,total=0,searchTerm='';
+      let currentPage=1,total=0,searchTerm='',selectedCategory=0;
       const byId=id=>document.getElementById(id);
       const auth=window.createFeedsAuth(supabase,()=>{updateControls();admin.refresh();candidates.refresh();if(!auth.user&&currentPage>1)loadPage(1);});
       const admin=window.createFeedsAdmin(auth,()=>loadPage(currentPage),(targets,record)=>auth.updateFeedRecords(targets,record));
@@ -490,22 +491,46 @@
           const index = categories.findIndex(category => category.pattern?.test(text));
           return index < 0 ? categories.length - 1 : index;
         }
+        const tabs = document.createElement('div'); tabs.className = 'feed-category-tabs';
+        tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Feed categories'); results.append(tabs);
+        function selectCategory(index, focus = false) {
+          selectedCategory = index;
+          cards.forEach((card, i) => {
+            const active = i === index;
+            card.tab.setAttribute('aria-selected', String(active)); card.tab.tabIndex = active ? 0 : -1;
+            card.body.hidden = !active;
+            if (!active) card.body.querySelectorAll('.feed-select-record:checked').forEach(input => { input.checked = false; });
+          });
+          if (focus) cards[index].tab.focus();
+        }
         const cards = categories.map((category, index) => {
-          const card = document.createElement('section'); card.className = 'feed-category';
-          const heading = document.createElement('h2'); heading.className = 'feed-category-heading';
-          heading.id = `feed-category-${index}`; card.setAttribute('aria-labelledby', heading.id);
-          heading.textContent = category.title;
+          const tab = document.createElement('button'); tab.type = 'button'; tab.className = 'feed-category-tab';
+          tab.id = `feed-category-${index}`; tab.setAttribute('role', 'tab');
+          tab.setAttribute('aria-controls', `feed-category-panel-${index}`);
+          const heading = document.createElement('span'); heading.className = 'feed-category-heading'; heading.textContent = category.title;
           const count = document.createElement('span'); count.className = 'feed-category-count';
-          const total = (data || []).filter(row => categoryIndex(row) === index).length;
-          count.textContent = `${total} record${total === 1 ? '' : 's'}`; heading.append(count);
-          const body = document.createElement('div');
-          if (!total) {
+          const countOnPage = (data || []).filter(row => categoryIndex(row) === index).length;
+          count.textContent = `${countOnPage} on this page`; tab.append(heading, count); tabs.append(tab);
+          const body = document.createElement('div'); body.className = 'feed-category-panel'; body.id = `feed-category-panel-${index}`;
+          body.setAttribute('role', 'tabpanel'); body.setAttribute('aria-labelledby', tab.id); body.tabIndex = 0;
+          if (!countOnPage) {
             const empty = document.createElement('p'); empty.className = 'feed-category-empty';
             empty.textContent = 'No records in this category on this page.'; body.append(empty);
           }
-          card.append(heading, body); results.append(card);
-          return {body};
+          results.append(body);
+          tab.addEventListener('click', () => selectCategory(index));
+          tab.addEventListener('keydown', event => {
+            let next;
+            if (event.key === 'ArrowRight') next = (index + 1) % categories.length;
+            else if (event.key === 'ArrowLeft') next = (index + categories.length - 1) % categories.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = categories.length - 1;
+            else return;
+            event.preventDefault(); selectCategory(next, true);
+          });
+          return {tab, body};
         });
+        selectCategory(selectedCategory);
         (data || []).forEach(row=>{const item=document.createElement('article');item.className='record';item.innerHTML=`<div class="name"></div><h2>${window.formatFeedText(row.title)}</h2><div class="update">${window.formatFeedText(row.update)}</div><time>${escapeHtml(row.date)}</time>`;candidates.attach(item.querySelector('.name'),row.name,row.show_name_card);cards[categoryIndex(row)].body.append(item);admin.attach(item,row);});
         byId('page').textContent=total?`Page ${currentPage} of ${Math.max(1,Math.ceil(total/PAGE_SIZE))}`:'';
         byId('page-number').max=Math.max(1,Math.ceil(total/PAGE_SIZE));
