@@ -313,6 +313,7 @@
         }
     .feed-record-actions{display:flex;gap:10px;margin-top:12px}.feed-record-actions button{padding:8px 14px;border:1px solid #47e5a580;border-radius:9px;background:#47e5a512;color:var(--accent);font:inherit;cursor:pointer}.feed-record-actions button:disabled{opacity:.4;cursor:default}.feed-record-actions .feed-delete{color:#ff8b8b;border-color:#ff8b8b60}.feed-editor{display:grid;gap:12px;margin-top:12px}.feed-editor label{display:grid;gap:5px;color:var(--muted)}.feed-editor input,.feed-editor textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff1;color:var(--text);font:inherit}.feed-editor textarea{min-height:160px;resize:vertical}.feed-edit-status{color:#ff8b8b;margin:8px 0 0}
     .candidate-name-button{border:0;padding:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.candidate-name-button:disabled{cursor:default;text-decoration:none}.candidate-setting{color:var(--muted);margin:0 0 16px}.candidate-setting input{accent-color:var(--accent)}.candidate-dialog{width:min(700px,calc(100% - 32px));max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:24px;background:#0c1c17;color:var(--text);padding:24px}.candidate-dialog::backdrop{background:rgba(4,10,8,.72)}.candidate-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.candidate-dialog-head h2{margin:0 0 16px}.candidate-dialog-head button{border:1px solid var(--line);border-radius:9px;background:#47e5a512;color:var(--accent);font:inherit;cursor:pointer;padding:6px 12px}.candidate-card{border:1px solid rgba(255,255,255,.08);border-radius:24px;background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02)),rgba(255,255,255,.02);padding:20px;margin-bottom:12px}.candidate-card h3{margin:0 0 16px;font-size:1.1rem}.candidate-field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.candidate-meta{padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.03);min-width:0}.candidate-meta-key{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.58);margin-bottom:8px}.candidate-meta-value{line-height:1.65;white-space:pre-wrap;word-break:break-word}.candidate-meta-value a{color:#7fffd4}@media(max-width:480px){.candidate-field-grid{grid-template-columns:1fr}}
+    #results{display:grid;gap:18px}.feed-category{min-width:0;padding:20px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.02)}.feed-category-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:1.05rem;font-weight:600;color:var(--text)}.feed-category-count{font-size:.85rem;font-weight:400;color:var(--muted)}.feed-category-empty{margin:0;color:var(--muted);font-size:.9rem}.feed-category .record:last-child{padding-bottom:0}
     .feed-highlight{background:rgba(71,229,165,.20);color:inherit;border-bottom:1px dotted currentColor;border-radius:3px;padding:0 2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.feed-highlight-preview{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text)}
     .feed-editor .feed-card-toggle{display:flex;align-items:center;gap:8px}.feed-editor .feed-card-toggle input{width:auto;accent-color:var(--accent)}
     .feed-select-row{display:none;align-items:center;gap:8px;margin-bottom:6px;color:var(--muted);font-size:.85rem}.feed-select-row.visible{display:flex}.feed-select-row input{accent-color:var(--accent)}.feed-bulk-note{color:var(--muted);font-size:.9rem;margin:0}
@@ -478,8 +479,34 @@
         byId('status').textContent=total?`${total.toLocaleString()} record${total===1?'':'s'}${searchTerm?' found':''}`:'No matching feeds.';
         const results=byId('results');
         admin.clear();
-        if(data?.length)data.forEach(row=>{const item=document.createElement('article');item.className='record';item.innerHTML=`<div class="name"></div><h2>${window.formatFeedText(row.title)}</h2><div class="update">${window.formatFeedText(row.update)}</div><time>${escapeHtml(row.date)}</time>`;candidates.attach(item.querySelector('.name'),row.name,row.show_name_card);results.append(item);admin.attach(item,row);});
-        else results.innerHTML='<div class="empty">Try another keyword.</div>';
+        const categories = [
+          {title:'Direct new hire', pattern:/\b(?:hire|hiring)\b/i},
+          {title:'Funding updates', pattern:/\b(?:raised|raise|raising)\b/i},
+          {title:'Career updates', pattern:/\b(?:join|joined|joining|left|leave)\b/i},
+          {title:'Others'}
+        ];
+        function categoryIndex(row) {
+          const text = `${row.title ?? ''} ${row.update ?? ''}`;
+          const index = categories.findIndex(category => category.pattern?.test(text));
+          return index < 0 ? categories.length - 1 : index;
+        }
+        const cards = categories.map((category, index) => {
+          const card = document.createElement('section'); card.className = 'feed-category';
+          const heading = document.createElement('h2'); heading.className = 'feed-category-heading';
+          heading.id = `feed-category-${index}`; card.setAttribute('aria-labelledby', heading.id);
+          heading.textContent = category.title;
+          const count = document.createElement('span'); count.className = 'feed-category-count';
+          const total = (data || []).filter(row => categoryIndex(row) === index).length;
+          count.textContent = `${total} record${total === 1 ? '' : 's'}`; heading.append(count);
+          const body = document.createElement('div');
+          if (!total) {
+            const empty = document.createElement('p'); empty.className = 'feed-category-empty';
+            empty.textContent = 'No records in this category on this page.'; body.append(empty);
+          }
+          card.append(heading, body); results.append(card);
+          return {body};
+        });
+        (data || []).forEach(row=>{const item=document.createElement('article');item.className='record';item.innerHTML=`<div class="name"></div><h2>${window.formatFeedText(row.title)}</h2><div class="update">${window.formatFeedText(row.update)}</div><time>${escapeHtml(row.date)}</time>`;candidates.attach(item.querySelector('.name'),row.name,row.show_name_card);cards[categoryIndex(row)].body.append(item);admin.attach(item,row);});
         byId('page').textContent=total?`Page ${currentPage} of ${Math.max(1,Math.ceil(total/PAGE_SIZE))}`:'';
         byId('page-number').max=Math.max(1,Math.ceil(total/PAGE_SIZE));
         byId('page-number').value=total?currentPage:'';
