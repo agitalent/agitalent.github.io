@@ -47,8 +47,8 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
         button.title=`${date}: ${count}`;
         const value=document.createElement('span'); value.className='feed-daily-value'; value.textContent=count;
         const track=document.createElement('span'); track.className='feed-daily-track';
-        const fill=document.createElement('span'); fill.className='feed-daily-fill'; fill.style.height=`${count/maximum*100}%`; track.append(fill);
-        const label=document.createElement('span'); label.className='feed-daily-date'; label.textContent=date.slice(5);button.append(value,track,label);
+        const fill=document.createElement('span'); fill.className='feed-daily-fill'; fill.style.height=`${count/maximum*85}%`; fill.append(value); track.append(fill);
+        const label=document.createElement('span'); label.className='feed-daily-date'; label.textContent=date.slice(5);button.append(track,label);
         button.addEventListener('click',()=>download(index,date,button)); chart.append(button);
       });
       card.append(heading,chart);charts.append(card);
@@ -71,15 +71,17 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
       if(version!==revision || !isAdmin())return;
       const failure=results.find(result=>result.status==='rejected');if(failure)throw failure.reason;
       series=results.map(result=>{const counts=new Map();for(const row of result.value)counts.set(row.date,(counts.get(row.date)||0)+1);return days.map(date=>({date,count:counts.get(date)||0}));});
-      render();status.textContent=isAdmin()?'Click a bar to download that day’s records.':'Daily new entries by record date.';
+      render();status.textContent='';
     } catch(error){if(version===revision)status.textContent=`Could not load dashboard: ${error.message}`;}
     finally{if(version===revision)busy=false;}
   }
+  const filterToggle=root.querySelector('.feed-filter-toggle'), filters=root.querySelector('form');
+  filterToggle.addEventListener('click',()=>{filters.hidden=!filters.hidden;filterToggle.setAttribute('aria-expanded',String(!filters.hidden));filterToggle.textContent=filters.hidden?'Show filters':'Hide filters';});
   root.querySelector('form').addEventListener('submit',event=>{event.preventDefault();load();});
   return {load,refresh(){
     if (!isAdmin()) { hide(); return; }
     const wasHidden=root.hidden; root.hidden=false;
     if (wasHidden) { load(); return; }
-    if (!busy) { render(); status.textContent='Click a bar to download that day’s records.'; }
+    if (!busy) { render(); status.textContent=''; }
   }};
 };
