@@ -452,7 +452,7 @@
   <dialog class="candidate-dialog" id="candidate-dialog"><div class="candidate-dialog-head"><button type="button" aria-label="Close candidate card">Close</button></div><div id="candidate-dialog-content" aria-live="polite"></div></dialog>
   <script src="/feeds-dashboard.js?v=20261207-filters"></script>
   <script src="/feeds-auth.js"></script>
-  <script src="/feeds-admin.js?v=20261206-highlight-colors"></script>
+  <script src="/feeds-admin.js?v=20261208-save-refresh"></script>
   <script src="/feeds-candidates.js"></script>
   <script>
     (()=>{
@@ -499,7 +499,7 @@
           const panel=byId('feed-dashboard');
           sessionStorage.setItem('feeds-after-save',JSON.stringify({page:currentPage,category:selectedCategory,search:searchTerm,start:panel.querySelector('[name="start"]').value,end:panel.querySelector('[name="end"]').value,filtersOpen:!panel.querySelector('form').hidden}));
         } catch (_) { /* Refresh still works when browser storage is unavailable. */ }
-        window.location.reload();
+        // The admin save handler performs navigation after this state is captured.
       },(targets,record)=>auth.updateFeedRecords(targets,record));
       const candidates=window.createFeedsCandidates(supabase,auth,value=>escapeHtml(value));
       const dashboard=window.createFeedsDashboard(supabase,auth,categories,categoryFilter);

@@ -60,7 +60,14 @@ window.createFeedsAdmin = function (auth, reload, bulkUpdate) {
       try {
         if (action === 'save' && targets.length > 1) await bulkUpdate(targets, record);
         else await auth.manageFeed(action, row, record);
-        await reload();
+        message.textContent = action === 'save' ? 'Saved. Refreshing…' : 'Deleted. Refreshing…';
+        // Refresh directly after the successful write, even if view-state capture fails.
+        try { reload(); }
+        finally {
+          const destination = new URL(window.location.href);
+          destination.searchParams.set('_feed_saved', String(Date.now()));
+          window.location.replace(destination.href);
+        }
       }
       catch (error) { message.textContent = error.message || 'The record could not be updated. Please try again.'; }
       finally { busy = false; [...actions.querySelectorAll('button'), ...(editor?.querySelectorAll('button,input,textarea') || [])].forEach(control => { control.disabled = false; }); edit.disabled = Boolean(editor); }
