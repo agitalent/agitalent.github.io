@@ -460,6 +460,17 @@
       const SUPABASE_KEY='sb_publishable_oa_OMpSd3ySK3WQPeKDLHA_aNZXcSIv';
       const supabase=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY),PAGE_SIZE=20;
       let currentPage=1,total=0,searchTerm='',selectedCategory=0;
+      let savedFeedView=null;
+      try {
+        savedFeedView=JSON.parse(sessionStorage.getItem('feeds-after-save') || 'null');
+        sessionStorage.removeItem('feeds-after-save');
+        if(savedFeedView){
+          currentPage=Number.isInteger(savedFeedView.page)&&savedFeedView.page>0?savedFeedView.page:1;
+          selectedCategory=Number.isInteger(savedFeedView.category)&&savedFeedView.category>=0&&savedFeedView.category<4?savedFeedView.category:0;
+          searchTerm=typeof savedFeedView.search==='string'?savedFeedView.search:'';
+        }
+      } catch (_) { savedFeedView=null; }
+
       const categories = [
         {title:'Direct new hire', words:['hire','hiring','looking','come','role','roles','work with','recruit','looking for','recruiting','recruiter','opportunity','opportunities','is expanding','intern','colleague','Phd','internship','opening','openings','positions','growing','interested','interest','team is growing','Day 1','challenge','challenges','applying for','apply','build out','scale','scaling']},
         {title:'Funding updates', words:['raised','raise','raising','see','round','valuation','series','million','billion','fund','funding','funded','$','¥','secure','investment','acquired','stealth','acquisition']},
@@ -483,7 +494,13 @@
       }
       const byId=id=>document.getElementById(id);
       const auth=window.createFeedsAuth(supabase,()=>{updateControls();admin.refresh();candidates.refresh();dashboard.refresh();if(!auth.user&&currentPage>1)loadPage(1);});
-      const admin=window.createFeedsAdmin(auth,()=>{dashboard.load();return loadPage(currentPage);},(targets,record)=>auth.updateFeedRecords(targets,record));
+      const admin=window.createFeedsAdmin(auth,()=>{
+        try {
+          const panel=byId('feed-dashboard');
+          sessionStorage.setItem('feeds-after-save',JSON.stringify({page:currentPage,category:selectedCategory,search:searchTerm,start:panel.querySelector('[name="start"]').value,end:panel.querySelector('[name="end"]').value,filtersOpen:!panel.querySelector('form').hidden}));
+        } catch (_) { /* Refresh still works when browser storage is unavailable. */ }
+        window.location.reload();
+      },(targets,record)=>auth.updateFeedRecords(targets,record));
       const candidates=window.createFeedsCandidates(supabase,auth,value=>escapeHtml(value));
       const dashboard=window.createFeedsDashboard(supabase,auth,categories,categoryFilter);
       let loading=false,loadVersion=0;
@@ -546,7 +563,14 @@
       byId('next').addEventListener('click',()=>loadPage(currentPage+1));
       byId('go').addEventListener('click',()=>{if(!auth.user)return;const requested=Number.parseInt(byId('page-number').value,10),lastPage=Math.max(1,Math.ceil(total/PAGE_SIZE));if(Number.isInteger(requested)&&requested>=1&&requested<=lastPage)loadPage(requested);});
       byId('page-number').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();byId('go').click();}});
-      updateControls();auth.start();loadPage();dashboard.load();
+      byId('query').value=searchTerm;
+      if(savedFeedView){
+        const panel=byId('feed-dashboard');
+        for(const key of ['start','end'])if(/^\d{4}-\d{2}-\d{2}$/.test(savedFeedView[key] || ''))panel.querySelector(`[name="${key}"]`).value=savedFeedView[key];
+        if(savedFeedView.filtersOpen)panel.querySelector('.feed-filter-toggle').click();
+      }
+      updateControls();
+      auth.start().then(()=>{loadPage(auth.user && Number.isInteger(savedFeedView?.page) && savedFeedView.page>0?savedFeedView.page:1);dashboard.load();});
     })();
   </script>
 </body>
