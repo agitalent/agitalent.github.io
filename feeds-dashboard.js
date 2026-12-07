@@ -26,7 +26,9 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
     try {
       const rows = await fetchRows(index,date,date,'id,name,title,update',active);
       if (!rows || !active()) return;
-      const text = rows.map(row => `${line(row.name)}\n${line(row.title)}\n${line(row.update)}\n\n`).join('');
+      const text = rows.map(row => index === 1
+        ? `${line(row.update)}\n\n`
+        : `${line(row.name)}\n${line(row.title)}\n${line(row.update)}\n\n`).join('');
       const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
       const link = document.createElement('a'); link.href=url; link.download=`${categories[index].title.toLowerCase().replace(/\s+/g,'-')}-${date}.txt`;
       document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
