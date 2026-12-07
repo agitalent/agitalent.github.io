@@ -24,7 +24,8 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
     button.disabled = true; status.textContent = 'Preparing download…';
     const active = () => isAdmin() && auth.user === user && revision === version;
     try {
-      const rows = await fetchRows(index,date,date,'id,name,title,update',active);
+      const columns = index === 1 ? 'id,update' : 'id,name,title,update';
+      const rows = await fetchRows(index,date,date,columns,active);
       if (!rows || !active()) return;
       const text = rows.map(row => index === 1
         ? `${line(row.update)}\n\n`
