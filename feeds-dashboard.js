@@ -54,15 +54,21 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
       card.append(heading,chart);charts.append(card);
     });
   }
+  function hide() {
+    ++revision; busy=false; series=[]; root.hidden=true;
+    charts.replaceChildren(); status.textContent='';
+  }
   async function load() {
+    if (!isAdmin()) { hide(); return; }
+    root.hidden=false;
     if (!start.value || !end.value || start.value>end.value) { status.textContent='Choose a valid start and end date.'; return; }
     const version=++revision; busy=true; series=[];charts.replaceChildren();status.textContent='Loading daily counts…';
     const from=start.value,to=end.value;
     try {
       if (!client) throw new Error('Feed service is unavailable.');
       const days=[];for(let date=new Date(from+'T00:00:00Z');date<=new Date(to+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+1)) days.push(date.toISOString().slice(0,10));
-      const results=await Promise.allSettled(categories.slice(0,3).map((_,index)=>fetchRows(index,from,to,'id,date',()=>version===revision)));
-      if(version!==revision)return;
+      const results=await Promise.allSettled(categories.slice(0,3).map((_,index)=>fetchRows(index,from,to,'id,date',()=>version===revision && isAdmin())));
+      if(version!==revision || !isAdmin())return;
       const failure=results.find(result=>result.status==='rejected');if(failure)throw failure.reason;
       series=results.map(result=>{const counts=new Map();for(const row of result.value)counts.set(row.date,(counts.get(row.date)||0)+1);return days.map(date=>({date,count:counts.get(date)||0}));});
       render();status.textContent=isAdmin()?'Click a bar to download that day’s records.':'Daily new entries by record date.';
@@ -70,5 +76,10 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
     finally{if(version===revision)busy=false;}
   }
   root.querySelector('form').addEventListener('submit',event=>{event.preventDefault();load();});
-  return {load,refresh(){if(!busy){render();status.textContent=isAdmin()?'Click a bar to download that day’s records.':'Daily new entries by record date.';}}};
+  return {load,refresh(){
+    if (!isAdmin()) { hide(); return; }
+    const wasHidden=root.hidden; root.hidden=false;
+    if (wasHidden) { load(); return; }
+    if (!busy) { render(); status.textContent='Click a bar to download that day’s records.'; }
+  }};
 };
