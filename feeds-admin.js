@@ -60,7 +60,14 @@ window.createFeedsAdmin = function (auth, reload, bulkUpdate) {
       try {
         if (action === 'save' && targets.length > 1) await bulkUpdate(targets, record);
         else await auth.manageFeed(action, row, record);
-        message.textContent = action === 'save' ? 'Saved. Refreshing…' : 'Deleted. Refreshing…';
+        if (action === 'save') {
+          // Keep the displayed record unchanged, but use the saved values for future edits.
+          targets.forEach(target => Object.assign(target, record));
+          cancel();
+          message.textContent = 'Saved. Reload the page to see the updated records.';
+          return;
+        }
+        message.textContent = 'Deleted. Refreshing…';
         // Refresh directly after the successful write, even if view-state capture fails.
         try { reload(); }
         finally {
