@@ -67,14 +67,11 @@ window.createFeedsAdmin = function (auth, reload, bulkUpdate) {
           message.textContent = 'Saved. Reload the page to see the updated records.';
           return;
         }
-        message.textContent = 'Deleted. Refreshing…';
-        // Refresh directly after the successful write, even if view-state capture fails.
-        try { reload(); }
-        finally {
-          const destination = new URL(window.location.href);
-          destination.searchParams.set('_feed_saved', String(Date.now()));
-          window.location.replace(destination.href);
-        }
+        cancel();
+        message.textContent = 'Deleted. Reload the page to see the updated records.';
+        actions.remove();
+        selectRow.remove();
+        rows.delete(String(row.id));
       }
       catch (error) { message.textContent = error.message || 'The record could not be updated. Please try again.'; }
       finally { busy = false; [...actions.querySelectorAll('button'), ...(editor?.querySelectorAll('button,input,textarea') || [])].forEach(control => { control.disabled = false; }); edit.disabled = Boolean(editor); }
