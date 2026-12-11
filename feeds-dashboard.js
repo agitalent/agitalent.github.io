@@ -24,18 +24,50 @@ window.createFeedsDashboard = function (client, auth, categories, categoryFilter
     button.disabled = true; status.textContent = 'Preparing download…';
     const active = () => isAdmin() && auth.user === user && revision === version;
     try {
-      const columns = index === 1 ? 'id,update' : 'id,name,title,update';
+      const columns = 'id,name,title,update';
       const rows = await fetchRows(index,date,date,columns,active);
       if (!rows || !active()) return;
       const text = rows.map(row => index === 1
         ? `${line(row.update)}\n\n`
         : `${line(row.name)}\n${line(row.title)}\n${line(row.update)}\n\n`).join('');
+      const sheetRows = index === 1
+        ? rows.map(row => [line(row.name), line(row.title).trim() || 'founder'])
+        : rows.map(row => [line(row.name), line(row.title)]);
+      const workbook = await createXlsx(['name','title'], sheetRows);
+      if (!active()) return;
+      const xlsxUrl = URL.createObjectURL(new Blob([workbook],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      const xlsxLink = document.createElement('a'); xlsxLink.href=xlsxUrl;
+      xlsxLink.download=`${categories[index].title.toLowerCase().replace(/\s+/g,'-')}-${date}.xlsx`;
+      document.body.append(xlsxLink); xlsxLink.click(); xlsxLink.remove(); setTimeout(()=>URL.revokeObjectURL(xlsxUrl),10000);
       const url = URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
       const link = document.createElement('a'); link.href=url; link.download=`${categories[index].title.toLowerCase().replace(/\s+/g,'-')}-${date}.txt`;
-      document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+      setTimeout(()=>{ document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000); },250);
       status.textContent=`Downloaded ${rows.length} records for ${date}.`;
     } catch (error) { if(active()) status.textContent=`Download failed: ${error.message}`; }
     finally { button.disabled = !isAdmin(); }
+  }
+  function createXlsx(headers, rows) {
+    const esc=value=>String(value??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');
+    const all=[headers,...rows];
+    const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${all.map((row,ri)=>`<row r="${ri+1}">${row.map((value,ci)=>{let col='',n=ci+1;while(n){let r=(n-1)%26;col=String.fromCharCode(65+r)+col;n=Math.floor((n-1)/26)}return `<c r="${col}${ri+1}" t="inlineStr"><is><t xml:space="preserve">${esc(value)}</t></is></c>`}).join('')}</row>`).join('')}</sheetData></worksheet>`;
+    const files={
+      '[Content_Types].xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+      '_rels/.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      'xl/workbook.xml':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Feeds" sheetId="1" r:id="rId1"/></sheets></workbook>',
+      'xl/_rels/workbook.xml.rels':'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+      'xl/worksheets/sheet1.xml':sheet
+    };
+    const encoder=new TextEncoder(),crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n>>>0});
+    const crc32=data=>{let c=0xffffffff;for(const b of data)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0};
+    const chunks=[],central=[];let offset=0;
+    const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+    for(const [name,content] of Object.entries(files)){
+      const n=encoder.encode(name),d=encoder.encode(content),crc=crc32(d);
+      const local=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...n,...d]);chunks.push(local);
+      central.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0),...u16(0),...u16(0),...u16(0),...u32(crc),...u32(d.length),...u32(d.length),...u16(n.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(offset),...n]));offset+=local.length;
+    }
+    const centralSize=central.reduce((sum,item)=>sum+item.length,0);
+    return new Blob([...chunks,...central,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(central.length),...u16(central.length),...u32(centralSize),...u32(offset),...u16(0)])]).arrayBuffer();
   }
   function render() {
     charts.replaceChildren();
